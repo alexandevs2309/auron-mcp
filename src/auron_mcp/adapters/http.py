@@ -2,7 +2,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-import httpx2 as httpx
+import httpx
 
 from .base import AdapterError, AuronAdapter
 

@@ -1,4 +1,4 @@
-import httpx2 as httpx
+import httpx
 import pytest
 
 from auron_mcp.adapters.http import HttpAuronAdapter

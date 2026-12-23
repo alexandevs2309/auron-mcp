@@ -1,0 +1,36 @@
+from auron_mcp.integration.auron_beauty import auron_beauty_capabilities
+from auron_mcp.integration.tool_catalog import AURON_TOOL_CAPABILITY_CATALOG, catalog_by_tool_name
+from auron_mcp.server import mcp
+
+
+def test_catalog_matches_registered_server_tools():
+    server_tools = set(mcp._tool_manager._tools.keys())
+    catalog_tools = {m.tool_name for m in AURON_TOOL_CAPABILITY_CATALOG}
+
+    assert catalog_tools == server_tools
+    assert len(AURON_TOOL_CAPABILITY_CATALOG) == 28
+
+
+def test_catalog_matches_auron_beauty_reference_capabilities():
+    cap_ids = {c.id for c in auron_beauty_capabilities()}
+    catalog_cap_ids = {m.capability_id for m in AURON_TOOL_CAPABILITY_CATALOG}
+
+    assert catalog_cap_ids == cap_ids
+
+
+def test_catalog_entries_are_unique_and_namespaced():
+    names = [m.tool_name for m in AURON_TOOL_CAPABILITY_CATALOG]
+    caps = [m.capability_id for m in AURON_TOOL_CAPABILITY_CATALOG]
+    assert len(names) == len(set(names))
+    assert len(caps) == len(set(caps))
+    assert all(c.startswith("beauty.") for c in caps)
+    assert all(name.startswith("auron_") for name in names)
+
+
+def test_write_capabilities_marked_write():
+    by_name = catalog_by_tool_name()
+    for mapping in by_name.values():
+        if mapping.write:
+            assert mapping.capability_id.endswith(".write")
+        else:
+            assert ".preview" in mapping.capability_id or mapping.capability_id.endswith(".read")

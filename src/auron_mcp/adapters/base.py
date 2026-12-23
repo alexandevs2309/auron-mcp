@@ -16,10 +16,14 @@ class AdapterError(RuntimeError):
         super().__init__(category)
 
 
-class AuronAdapter(ABC):
-    """Business-data + auth adapter. Tools never touch raw HTTP/ORM details."""
+class AuthSessionAdapter(ABC):
+    """Identity/session contract.
 
-    # --- auth / identity -------------------------------------------------
+    M0 split: auth concerns are separated from domain capabilities so future
+    providers can compose auth + domain adapters. AURON Beauty remains the
+    reference implementation.
+    """
+
     @abstractmethod
     async def auth_verify(self) -> dict[str, Any]:
         """GET /api/auth/verify/ -> authenticated identity payload."""
@@ -48,7 +52,13 @@ class AuronAdapter(ABC):
     def can_refresh(self) -> bool:
         """True when the session carries a refresh token (cookie-based auth)."""
 
-    # --- business data ---------------------------------------------------
+
+class BeautyDomainAdapter(ABC):
+    """Beauty/POS domain contract (AURON Beauty reference domain).
+
+    M0 split: domain operations are separated from auth/session. Future domains
+    should define their own contracts; this one remains the beauty reference.
+    """
     @abstractmethod
     async def sales_summary(self) -> dict[str, Any]:
         raise NotImplementedError
@@ -141,3 +151,13 @@ class AuronAdapter(ABC):
     @abstractmethod
     async def void_sale(self, sale_id: str) -> dict[str, Any]:
         """PATCH /api/pos/sales/{id}/ — set status to void (NCF remains spent)."""
+
+
+
+class AuronAdapter(AuthSessionAdapter, BeautyDomainAdapter):
+    """Backward-compatible combined adapter (AURON Beauty reference).
+
+    Combines auth/session + beauty domain contracts. Existing code and
+    providers continue to depend on this name.
+    """
+

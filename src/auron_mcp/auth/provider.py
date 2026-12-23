@@ -26,11 +26,13 @@ class IdentityProvider:
 
     def __init__(
         self,
-        adapter,
+        auth_adapter,
         cache_ttl: float = 300.0,
         allow_superuser_without_tenant: bool = False,
     ):
-        self._adapter = adapter
+        # M0: depends on auth/session contract (verify/refresh/tenant/session_key),
+        # not on domain operations.
+        self._adapter = auth_adapter
         self._cache_ttl = cache_ttl
         self._allow_superuser_without_tenant = allow_superuser_without_tenant
         self._cache: dict[str, tuple[float, AuronIdentity]] = {}
