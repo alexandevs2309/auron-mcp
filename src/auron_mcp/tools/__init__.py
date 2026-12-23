@@ -74,6 +74,7 @@ class AuronTools:
         rate_limiter: RateLimiter | None = None,
         confirmations: ConfirmationTokenStore | Any | None = None,
         idempotency: IdempotencyStore | Any | None = None,
+        supported_capability_ids: set[str] | None = None,
     ):
         self.adapter = adapter
         self.policy = policy
@@ -86,6 +87,8 @@ class AuronTools:
             ttl_seconds=settings.idempotency_ttl_seconds,
             max_entries=settings.idempotency_max_entries,
         )
+        # Effective capabilities enabled for this server instance (None = all).
+        self.supported_capability_ids = supported_capability_ids
 
     @staticmethod
     def _scope(ctx: RequestContext) -> str:
@@ -672,30 +675,38 @@ class AuronTools:
         )
 
     async def capabilities(self, ctx: RequestContext) -> dict:
-        """Discovery: list capabilities supported by the active provider."""
-        from ..integration.auron_beauty import (
-            AURON_BEAUTY_DOMAIN,
-            AURON_BEAUTY_PROVIDER_ID,
-            auron_beauty_capabilities,
-        )
-        from ..integration.tool_catalog import AURON_TOOL_CAPABILITY_CATALOG
+        """Discovery: list capabilities supported/enabled for this server instance."""
 
-        await self._guard(ctx, "capabilities.read", SYSTEM_READ)
-        supported = {c.id for c in auron_beauty_capabilities()}
-        tools = [
-            {
-                "tool": m.tool_name,
-                "capability_id": m.capability_id,
-                "write": m.write,
-                "required_permissions": list(m.required_permissions),
+        async def _list():
+            from ..integration.auron_beauty import (
+                AURON_BEAUTY_DOMAIN,
+                AURON_BEAUTY_PROVIDER_ID,
+                auron_beauty_capabilities,
+            )
+            from ..integration.tool_catalog import AURON_TOOL_CAPABILITY_CATALOG
+
+            provider_caps = {c.id for c in auron_beauty_capabilities()}
+            enabled = (
+                provider_caps
+                if self.supported_capability_ids is None
+                else set(self.supported_capability_ids) & provider_caps
+            )
+            tools = [
+                {
+                    "tool": m.tool_name,
+                    "capability_id": m.capability_id,
+                    "write": m.write,
+                    "required_permissions": list(m.required_permissions),
+                }
+                for m in AURON_TOOL_CAPABILITY_CATALOG
+                if m.capability_id in enabled
+            ]
+            return {
+                "provider_id": AURON_BEAUTY_PROVIDER_ID,
+                "domain": AURON_BEAUTY_DOMAIN,
+                "capabilities": tools,
+                "count": len(tools),
             }
-            for m in AURON_TOOL_CAPABILITY_CATALOG
-            if m.capability_id in supported
-        ]
-        return {
-            "provider_id": AURON_BEAUTY_PROVIDER_ID,
-            "domain": AURON_BEAUTY_DOMAIN,
-            "capabilities": tools,
-            "count": len(tools),
-        }
+
+        return await self._call(ctx, "capabilities.read", SYSTEM_READ, _list)
 

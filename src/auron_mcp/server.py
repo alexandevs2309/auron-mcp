@@ -494,7 +494,7 @@ PREVIEW_WRITE_PAIRS: tuple[tuple[str, str], ...] = (
 _PAIR_BY_TOOL = {name: pair for pair in PREVIEW_WRITE_PAIRS for name in pair}
 
 
-def register_tools(server=mcp, supported_capability_ids=None):
+def register_tools(server=mcp, supported_capability_ids=None, tools_instance=None):
     """Register MCP tools filtered by supported capability IDs.
 
     M0: capability-driven registration. Default is full AURON Beauty catalog.
@@ -535,6 +535,7 @@ def register_tools(server=mcp, supported_capability_ids=None):
         ('auron_capabilities', auron_capabilities, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
     ]
     registered = []
+    registered_capability_ids: set[str] = set()
     for tool_name, fn, annotations in specs:
         mapping = catalog.get(tool_name)
         if mapping is not None and mapping.capability_id not in supported:
@@ -554,10 +555,14 @@ def register_tools(server=mcp, supported_capability_ids=None):
                 continue
         server.add_tool(fn, name=tool_name, annotations=annotations)
         registered.append(tool_name)
+        if mapping is not None:
+            registered_capability_ids.add(mapping.capability_id)
+    if tools_instance is not None:
+        tools_instance.supported_capability_ids = registered_capability_ids
     return registered
 
 
-register_tools()
+register_tools(tools_instance=tools)
 def main() -> None:
     from .secrets import ConfigurationError, check_config
 
