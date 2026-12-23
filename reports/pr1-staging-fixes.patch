@@ -1,0 +1,59 @@
+diff --git a/src/auron_mcp/http_app.py b/src/auron_mcp/http_app.py
+index cfe846e..7ab445d 100644
+--- a/src/auron_mcp/http_app.py
++++ b/src/auron_mcp/http_app.py
+@@ -319,14 +319,15 @@ class AuthChallengeMiddleware:
+         async def send_wrapper(message: dict) -> None:
+             if message["type"] == "http.response.start" and message.get("status") in (401, 403):
+                 headers = list(message.get("headers") or [])
++                status = message.get("status")
+                 for index, (key, value) in enumerate(headers):
+                     if key.lower() == b"www-authenticate":
+                         value = value.decode("latin-1")
++                        if status == 401 and "error=" not in value:
++                            value = value + ', error="invalid_token"'
+                         if "scope=" not in value:
+-                            headers[index] = (
+-                                b"www-authenticate",
+-                                (value + f', scope="{self.scope_value}"').encode("latin-1"),
+-                            )
++                            value = value + f', scope="{self.scope_value}"'
++                        headers[index] = (b"www-authenticate", value.encode("latin-1"))
+                         message = {**message, "headers": headers}
+                         break
+             await send(message)
+diff --git a/src/auron_mcp/oauth.py b/src/auron_mcp/oauth.py
+index ac15c79..6f265b2 100644
+--- a/src/auron_mcp/oauth.py
++++ b/src/auron_mcp/oauth.py
+@@ -541,6 +541,9 @@ def build_auth_dependencies(
+         ),
+         resource_server_url=AnyHttpUrl(resource_server_url),
+         required_scopes=list(required_scopes),
++        # The token verifier enforces resource/audience; set explicitly to avoid
++        # MCP SDK deprecation warning and future default flip.
++        validate_token_resource=False,
+         client_registration_options=ClientRegistrationOptions(
+             enabled=dynamic_client_registration,
+             valid_scopes=list(required_scopes),
+diff --git a/tests/test_stdio_end_to_end.py b/tests/test_stdio_end_to_end.py
+index 14e4e35..81603b4 100644
+--- a/tests/test_stdio_end_to_end.py
++++ b/tests/test_stdio_end_to_end.py
+@@ -39,11 +39,14 @@ async def test_stdio_session_calls_a_tool_and_resource():
+ 
+             result = await session.call_tool("auron_sales_summary", {})
+             assert result.content
++            import json as _json
+             text = result.content[0].text
+-            assert '"status": "mock"' in text
++            payload = _json.loads(text)
++            assert payload["status"] == "mock"
+ 
+             search = await session.call_tool("auron_clients_search", {"query": "ana", "limit": 9999})
+-            assert '"limit": 100' in search.content[0].text
++            search_payload = _json.loads(search.content[0].text)
++            assert search_payload["limit"] == 100
+ 
+             resources = await session.list_resources()
+             assert any(r.uri == "auron://context/current" for r in resources.resources)
