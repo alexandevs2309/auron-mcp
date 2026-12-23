@@ -282,6 +282,7 @@ def test_insufficient_scope_returns_403_with_challenge():
         issuer_url=AnyHttpUrl(ISSUER),
         resource_server_url=AnyHttpUrl(RESOURCE),
         required_scopes=["mcp"],
+        validate_token_resource=False,
     )
     app = build_app(
         auth=auth,

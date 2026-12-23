@@ -16,7 +16,7 @@ import os
 import sys
 from pathlib import Path
 
-import httpx2 as httpx
+import httpx
 
 from .config import settings
 
