@@ -319,14 +319,15 @@ class AuthChallengeMiddleware:
         async def send_wrapper(message: dict) -> None:
             if message["type"] == "http.response.start" and message.get("status") in (401, 403):
                 headers = list(message.get("headers") or [])
+                status = message.get("status")
                 for index, (key, value) in enumerate(headers):
                     if key.lower() == b"www-authenticate":
                         value = value.decode("latin-1")
+                        if status == 401 and "error=" not in value:
+                            value = value + ', error="invalid_token"'
                         if "scope=" not in value:
-                            headers[index] = (
-                                b"www-authenticate",
-                                (value + f', scope="{self.scope_value}"').encode("latin-1"),
-                            )
+                            value = value + f', scope="{self.scope_value}"'
+                        headers[index] = (b"www-authenticate", value.encode("latin-1"))
                         message = {**message, "headers": headers}
                         break
             await send(message)

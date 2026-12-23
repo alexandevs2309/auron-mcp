@@ -39,11 +39,14 @@ async def test_stdio_session_calls_a_tool_and_resource():
 
             result = await session.call_tool("auron_sales_summary", {})
             assert result.content
+            import json as _json
             text = result.content[0].text
-            assert '"status": "mock"' in text
+            payload = _json.loads(text)
+            assert payload["status"] == "mock"
 
             search = await session.call_tool("auron_clients_search", {"query": "ana", "limit": 9999})
-            assert '"limit": 100' in search.content[0].text
+            search_payload = _json.loads(search.content[0].text)
+            assert search_payload["limit"] == 100
 
             resources = await session.list_resources()
             assert any(r.uri == "auron://context/current" for r in resources.resources)

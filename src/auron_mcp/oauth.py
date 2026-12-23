@@ -541,6 +541,9 @@ def build_auth_dependencies(
         ),
         resource_server_url=AnyHttpUrl(resource_server_url),
         required_scopes=list(required_scopes),
+        # The token verifier enforces resource/audience; set explicitly to avoid
+        # MCP SDK deprecation warning and future default flip.
+        validate_token_resource=False,
         client_registration_options=ClientRegistrationOptions(
             enabled=dynamic_client_registration,
             valid_scopes=list(required_scopes),
