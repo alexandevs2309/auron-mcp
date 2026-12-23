@@ -44,4 +44,5 @@ def auron_beauty_capabilities() -> list[Capability]:
         Capability("beauty.fiscal.sale_detail.read", "beauty", "read", "Read sale fiscal detail."),
         Capability("beauty.sales.void.preview", "beauty", "read", "Preview sale void."),
         Capability("beauty.sales.void.write", "beauty", "write", "Void sale (controlled)."),
+        Capability("beauty.platform.capabilities.read", "beauty", "read", "List supported capabilities for the active provider."),
     ]

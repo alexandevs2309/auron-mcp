@@ -48,6 +48,7 @@ AURON_TOOL_CAPABILITY_CATALOG: tuple[ToolCapabilityMapping, ...] = (
     ToolCapabilityMapping("auron_sale_fiscal_detail", "beauty.fiscal.sale_detail.read", ("pos_api.view_sale",)),
     ToolCapabilityMapping("auron_preview_void_sale", "beauty.sales.void.preview", ("pos_api.change_sale",)),
     ToolCapabilityMapping("auron_void_sale", "beauty.sales.void.write", ("pos_api.change_sale",), write=True),
+    ToolCapabilityMapping("auron_capabilities", "beauty.platform.capabilities.read", ("system:read",)),
 )
 
 

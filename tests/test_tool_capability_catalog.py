@@ -8,7 +8,7 @@ def test_catalog_matches_registered_server_tools():
     catalog_tools = {m.tool_name for m in AURON_TOOL_CAPABILITY_CATALOG}
 
     assert catalog_tools == server_tools
-    assert len(AURON_TOOL_CAPABILITY_CATALOG) == 28
+    assert len(AURON_TOOL_CAPABILITY_CATALOG) == 29
 
 
 def test_catalog_matches_auron_beauty_reference_capabilities():

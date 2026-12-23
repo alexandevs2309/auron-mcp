@@ -471,6 +471,10 @@ def daily_business_review() -> str:
 
 
 
+
+async def auron_capabilities(ctx: Context | None = None) -> dict:
+    """List capabilities supported by the active provider (discovery)."""
+    return await _safe(_with_context(tools.capabilities, ctx))
 def _supported_capability_ids(supported=None):
     if supported is None:
         from .integration.auron_beauty import auron_beauty_capabilities
@@ -515,6 +519,7 @@ def register_tools(server=mcp, supported_capability_ids=None):
         ('auron_sale_fiscal_detail', auron_sale_fiscal_detail, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
         ('auron_preview_void_sale', auron_preview_void_sale, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
         ('auron_void_sale', auron_void_sale, ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True)),
+        ('auron_capabilities', auron_capabilities, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
     ]
     registered = []
     for tool_name, fn, annotations in specs:
