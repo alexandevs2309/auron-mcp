@@ -482,10 +482,23 @@ def _supported_capability_ids(supported=None):
     return set(supported)
 
 
-def register_tools(server=mcp, supported_capability_ids=None):
+# Atomic Preview/Write pairs: write tools require a preview-issued token.
+# Register neither side unless both capabilities are supported.
+PREVIEW_WRITE_PAIRS: tuple[tuple[str, str], ...] = (
+    ("auron_preview_create_appointment", "auron_create_appointment"),
+    ("auron_preview_cancel_appointment", "auron_cancel_appointment"),
+    ("auron_preview_update_appointment", "auron_update_appointment"),
+    ("auron_preview_reschedule_appointment", "auron_reschedule_appointment"),
+    ("auron_preview_void_sale", "auron_void_sale"),
+)
+_PAIR_BY_TOOL = {name: pair for pair in PREVIEW_WRITE_PAIRS for name in pair}
+
+
+def register_tools(server=mcp, supported_capability_ids=None, tools_instance=None):
     """Register MCP tools filtered by supported capability IDs.
 
     M0: capability-driven registration. Default is full AURON Beauty catalog.
+    Preview/Write pairs are atomic: both register only when both supported.
     """
     from .integration.tool_catalog import catalog_by_tool_name
     supported = _supported_capability_ids(supported_capability_ids)
@@ -522,15 +535,34 @@ def register_tools(server=mcp, supported_capability_ids=None):
         ('auron_capabilities', auron_capabilities, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
     ]
     registered = []
+    registered_capability_ids: set[str] = set()
     for tool_name, fn, annotations in specs:
         mapping = catalog.get(tool_name)
-        if mapping is None or mapping.capability_id in supported:
-            server.add_tool(fn, name=tool_name, annotations=annotations)
-            registered.append(tool_name)
+        if mapping is not None and mapping.capability_id not in supported:
+            continue
+        pair = _PAIR_BY_TOOL.get(tool_name)
+        if pair is not None:
+            preview_name, write_name = pair
+            preview_mapping = catalog.get(preview_name)
+            write_mapping = catalog.get(write_name)
+            # Atomic pair: require both mappings and both capabilities supported.
+            if (
+                preview_mapping is None
+                or write_mapping is None
+                or preview_mapping.capability_id not in supported
+                or write_mapping.capability_id not in supported
+            ):
+                continue
+        server.add_tool(fn, name=tool_name, annotations=annotations)
+        registered.append(tool_name)
+        if mapping is not None:
+            registered_capability_ids.add(mapping.capability_id)
+    if tools_instance is not None:
+        tools_instance.supported_capability_ids = registered_capability_ids
     return registered
 
 
-register_tools()
+register_tools(tools_instance=tools)
 def main() -> None:
     from .secrets import ConfigurationError, check_config
 
