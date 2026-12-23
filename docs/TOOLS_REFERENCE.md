@@ -2,11 +2,9 @@
 
 Source of truth: `src/auron_mcp/server.py` and `src/auron_mcp/tools/__init__.py` on `main`.
 
-Total MCP tools registered on `main`: **26**.
+Total MCP tools registered: **29**.
 
-> Note: PR #1 / staging reports 28 tools. This reference documents `main` only.
-
-## Read tools (21)
+## Read / discovery tools (24)
 
 | Tool | Description | Permission(s) | Notes |
 |---|---|---|---|
@@ -25,23 +23,27 @@ Total MCP tools registered on `main`: **26**.
 | `auron_inventory_review` | Composite: products + low-stock alerts. | `inventory_api.view_product` | Read-only. |
 | `auron_revenue_analysis` | Composite: dashboard stats + sales summary. | `pos_api.view_sale` | Read-only. |
 | `auron_employee_performance_review` | Composite: employee roster + performance. | `reports_api.view_employee_reports`, `employees_api.view_employee` | Read-only. |
-| `auron_preview_create_appointment` | Phase 1 create preview + confirmation token. | `appointments_api.add_appointment` | No data written. |
-| `auron_preview_cancel_appointment` | Phase 1 cancel preview + confirmation token. | `appointments_api.cancel_appointment` | No data written. |
 | `auron_ncf_sequences` | NCF sequences for tenant. | `pos_api.view_ncfsequence` | Fiscal read. |
-| `auron_fiscal_summary` | Today's fiscal summary. | `pos_api.view_ncfsequence` | Fiscal read. |
+| `auron_fiscal_summary` | Fiscal summary (accumulated). | `pos_api.view_ncfsequence` | Fiscal read. |
 | `auron_sale_fiscal_detail` | Fiscal detail for a sale. | `pos_api.view_sale` | Fiscal read. |
-| `auron_capabilities` | List supported capabilities for the active provider (discovery). | `system:read` | Read-only. |
-| `auron_preview_void_sale` | Phase 1 void sale preview + confirmation token. | `pos_api.change_sale` | No data written. |
+| `auron_capabilities` | List supported/enabled capabilities for the active provider (discovery). | `system:read` | Read-only; reflects effective registered capabilities. |
+| `auron_preview_create_appointment` | Phase 1 create preview + confirmation token. | `appointments_api.add_appointment` | No domain data written. |
+| `auron_preview_cancel_appointment` | Phase 1 cancel preview + confirmation token. | `appointments_api.cancel_appointment` | No domain data written. |
+| `auron_preview_update_appointment` | Phase 1 update preview + confirmation token. | `appointments_api.change_appointment` | No domain data written. |
+| `auron_preview_reschedule_appointment` | Phase 1 reschedule preview + confirmation token. | `appointments_api.change_appointment` | No domain data written. |
+| `auron_preview_void_sale` | Phase 1 void sale preview + confirmation token. | `pos_api.change_sale` | No domain data written. |
 
 ## Controlled write tools (5)
 
+All write tools require `AURON_MCP_READ_ONLY=false`, a valid `confirmation_token` issued by the matching preview, and a client-generated `idempotency_key`. Replaying the same idempotency key returns the original result without repeating side effects.
+
 | Tool | Description | Permission | Confirmation | Idempotency | Notes |
 |---|---|---|---|---|---|
-| `auron_create_appointment` | Create appointment (phase 2). | `appointments_api.add_appointment` | Required | Required | Fails if read-only mode enabled. |
-| `auron_cancel_appointment` | Cancel appointment (phase 2). | `appointments_api.cancel_appointment` | Required | Required | Keeps record (status cancelled). |
-| `auron_update_appointment` | Update low-impact appointment fields. | `appointments_api.change_appointment` | Not required | Required | Low-impact fields (adapter/backend defined). |
-| `auron_reschedule_appointment` | Reschedule appointment. | `appointments_api.change_appointment` | Not required | Required | Uses backend reschedule endpoint. |
-| `auron_void_sale` | Void sale (phase 2). | `pos_api.change_sale` | Required | Required | Destructive; NCF remains consumed per DGII rules. |
+| `auron_create_appointment` | Create appointment (phase 2). | `appointments_api.add_appointment` | Required (from `auron_preview_create_appointment`) | Required | Fails if read-only mode enabled. |
+| `auron_cancel_appointment` | Cancel appointment (phase 2). | `appointments_api.cancel_appointment` | Required (from `auron_preview_cancel_appointment`) | Required | Keeps record (status cancelled). |
+| `auron_update_appointment` | Update low-impact appointment fields (phase 2). | `appointments_api.change_appointment` | Required (from `auron_preview_update_appointment`) | Required | Low-impact fields (adapter/backend defined). |
+| `auron_reschedule_appointment` | Reschedule appointment (phase 2). | `appointments_api.change_appointment` | Required (from `auron_preview_reschedule_appointment`) | Required | Uses backend reschedule endpoint. |
+| `auron_void_sale` | Void sale (phase 2). | `pos_api.change_sale` | Required (from `auron_preview_void_sale`) | Required | Destructive; NCF remains consumed per DGII rules. |
 
 ## MCP resource
 
@@ -59,5 +61,6 @@ Total MCP tools registered on `main`: **26**.
 
 - Identity/tenant come from backend session, never from model arguments.
 - Backend authorization is final authority.
-- `main` has known P0 issues around write-state scoping/order (see `reports/SECURITY_FINDINGS.md`); PR #1 addresses them in staging.
+- Every write requires preview-issued confirmation token + idempotency key + `AURON_MCP_READ_ONLY=false`.
+- Confirmation tokens are single-use, TTL-bound, and bound to operation + payload hash + scope.
 - No tool claims DGII e-CF submission/certification.

@@ -38,9 +38,11 @@ def _make_tools(role="CLIENT_ADMIN", supported_capability_ids=None, sink=None):
     return tools, events
 
 
-def _register_names(supported):
+def _register_names(supported, tools_instance=None):
     server = MCPServer("test")
-    registered = register_tools(server, supported_capability_ids=supported)
+    if supported is not None and tools_instance is None:
+        tools_instance, _ = _make_tools(supported_capability_ids=None)
+    registered = register_tools(server, supported_capability_ids=supported, tools_instance=tools_instance)
     return set(registered), server
 
 
@@ -127,17 +129,12 @@ async def test_register_tools_updates_tools_instance_effective_capabilities():
     assert {t["tool"] for t in res["capabilities"]} == {"auron_sales_summary", "auron_capabilities"}
 
 
-async def test_register_tools_without_tools_instance_does_not_contaminate_global_like_instance():
-    # demonstrates why caller must pass tools_instance for coherent discovery
+async def test_register_tools_rejects_restricted_registration_without_tools_instance():
+    # Option A: fail closed/explicit to prevent server/tools discovery drift.
     supported = {"beauty.sales.summary.read"}
     server = MCPServer("test")
-    tools, _events = _make_tools(supported_capability_ids={"beauty.platform.capabilities.read"})
-    register_tools(server, supported_capability_ids=supported)  # no tools_instance
-    # server is filtered
-    assert set(server._tool_manager._tools.keys()) == {"auron_sales_summary"}
-    # tools instance remains unchanged (no contamination)
-    res = await tools.capabilities(_ctx("CLIENT_ADMIN"))
-    assert {t["capability_id"] for t in res["capabilities"]} == {"beauty.platform.capabilities.read"}
+    with pytest.raises(ValueError, match="tools_instance is required"):
+        register_tools(server, supported_capability_ids=supported)
 
 
 # --- Finding 2 ---
@@ -181,3 +178,31 @@ async def test_errors_not_hidden():
     # still audited
     assert len(events) == 1
     assert '"outcome": "denied"' in events[0]
+
+
+async def test_two_independent_servers_and_tools_instances_no_cross_contamination():
+    server_a = MCPServer("a")
+    server_b = MCPServer("b")
+    tools_a, _ = _make_tools(supported_capability_ids=None)
+    tools_b, _ = _make_tools(supported_capability_ids=None)
+
+    reg_a = set(register_tools(server_a, supported_capability_ids={"beauty.sales.summary.read", "beauty.platform.capabilities.read"}, tools_instance=tools_a))
+    reg_b = set(register_tools(server_b, supported_capability_ids={"beauty.appointments.today.read", "beauty.platform.capabilities.read"}, tools_instance=tools_b))
+
+    assert reg_a == {"auron_sales_summary", "auron_capabilities"}
+    assert reg_b == {"auron_appointments_today", "auron_capabilities"}
+    assert set(server_a._tool_manager._tools.keys()) == reg_a
+    assert set(server_b._tool_manager._tools.keys()) == reg_b
+
+    res_a = await tools_a.capabilities(_ctx("CLIENT_ADMIN"))
+    res_b = await tools_b.capabilities(_ctx("CLIENT_ADMIN"))
+    assert {t["tool"] for t in res_a["capabilities"]} == reg_a
+    assert {t["tool"] for t in res_b["capabilities"]} == reg_b
+
+
+def test_register_tools_unrestricted_without_tools_instance_is_allowed():
+    # No restriction -> no sync risk; backward-compatible.
+    server = MCPServer("test")
+    registered = register_tools(server)
+    assert "auron_sales_summary" in registered
+    assert len(registered) == 29

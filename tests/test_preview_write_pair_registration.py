@@ -21,7 +21,8 @@ def _all_caps():
 
 def _register(supported):
     server = MCPServer("test")
-    names = set(register_tools(server, supported_capability_ids=supported))
+    tools, _ = _make_tools()
+    names = set(register_tools(server, supported_capability_ids=supported, tools_instance=tools))
     return names
 
 

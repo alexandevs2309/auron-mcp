@@ -115,18 +115,10 @@ For offline development against the mock identity instead:
 ```
 
 Restart the host after editing the config. On success, the host should list
-`auron_sales_summary`, `auron_appointments_today`,
-`auron_clients_search`, `auron_inventory_alerts`,
-`auron_employee_performance`, `auron_system_health`,
-`auron_services_list`, `auron_employees_list`, `auron_branches_list`,
-`auron_products_list`, `auron_dashboard_stats`, `auron_daily_review`,
-`auron_inventory_review`, `auron_revenue_analysis`,
-`auron_employee_performance_review`, and the controlled-write tools
-(`auron_preview_create_appointment`, `auron_create_appointment`,
-`auron_preview_cancel_appointment`, `auron_cancel_appointment`,
-`auron_update_appointment`, `auron_reschedule_appointment`) as available
-tools, plus the `auron://context/current` resource and the
-`daily_business_review` prompt.
+the 29 registered `auron_*` tools (reads, composite reviews, fiscal reads,
+discovery, and controlled-write preview/write pairs), plus the
+`auron://context/current` resource and the `daily_business_review` prompt.
+See `docs/TOOLS_REFERENCE.md` for the complete contract.
 
 ## Controlled writes (appointments)
 
@@ -151,11 +143,13 @@ Every write takes `idempotency_key`. Successful writes are remembered
 returns the original response without repeating the side effect. Failed writes
 are never recorded, so a retry after a failure re-attempts the operation.
 
-### Low-impact writes (update / reschedule)
+### Update / reschedule writes
 
 `auron_update_appointment` (service/branch/description) and
-`auron_reschedule_appointment` need only an `idempotency_key` — no
-confirmation token.
+`auron_reschedule_appointment` also use the two-phase flow: call
+`auron_preview_update_appointment` / `auron_preview_reschedule_appointment`
+first to obtain a single-use `confirmation_token`, then call the write tool
+with the same payload, that token, and your own `idempotency_key`.
 
 ### Role boundaries
 

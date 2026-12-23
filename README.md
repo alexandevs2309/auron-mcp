@@ -8,11 +8,10 @@ AURON REST API — the model can never steer them.
 
 ## What this is
 
-- **28 tools**: 11 lecturas simples, 4 compuestas, 8 de escrituras de citas
-  (6 escrituras + sus 2 previews de update/reschedule) y 5 fiscales (incluye
-  void sale). Las escrituras están deshabilitadas por defecto
-  (`AURON_MCP_READ_ONLY=true`) y requieren preview + `confirmation_token` de un
-  solo uso + `idempotency_key`.
+- **29 tools** (see `docs/TOOLS_REFERENCE.md`): reads, composite reviews,
+  fiscal reads, capability discovery, and controlled appointment/fiscal write
+  pairs. Writes are disabled by default (`AURON_MCP_READ_ONLY=true`) and require
+  preview + single-use `confirmation_token` + `idempotency_key`.
 - **Real identity**: resolves the authenticated AURON principal via
   `GET /api/auth/verify/` + `GET /api/tenants/current/` (Bearer token or the
   httpOnly auth cookies that `/api/auth/login/` issues).
@@ -34,14 +33,12 @@ AURON REST API — the model can never steer them.
 
 ## Tools
 
-El catálogo vigente tiene 28 tools (los 26 originales más los dos previews de
-MC-03); la fuente de verdad es `src/auron_mcp/server.py`
-y los contratos HTTP están en `src/auron_mcp/adapters/http.py`. Incluye lecturas
-simples y compuestas, seis escrituras de citas (`auron_create_appointment`,
-`auron_update_appointment`, `auron_cancel_appointment`, `auron_reschedule_appointment`,
-etc.) y cinco tools fiscales (`auron_fiscal_summary`, `auron_void_sale`, …).
-También expone el resource `auron://context/current` y el prompt
-`daily_business_review`. `docs/CONNECTING.md` describe el contrato completo.
+The current catalog has 29 tools; the source of truth is
+`src/auron_mcp/server.py` and the HTTP contracts are in
+`src/auron_mcp/adapters/http.py`. It includes reads/composites, capability
+discovery (`auron_capabilities`), appointment write preview/write pairs
+(create/cancel/update/reschedule), and fiscal tools including void-sale
+preview/write. See `docs/TOOLS_REFERENCE.md` for the full contract.
 
 ## Quick start
 
@@ -93,11 +90,11 @@ The default adapter is `http`.
 ## Tests
 
 ```bash
-pytest -q          # 163 tests: policy, rbac, audit, ratelimit, adapters,
-                   # identidad, tools, handshake stdio, reglas HTTP 2026-07-28
-                   # y estado distribuido con Redis (tests/test_distributed_state.py)
+pytest -q
 ruff check src tests
 ```
+
+Redis live tests are skipped unless `AURON_TEST_REDIS_URL` is set (see `docs/TESTING.md`).
 
 ## Layout
 
