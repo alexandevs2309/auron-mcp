@@ -499,7 +499,15 @@ def register_tools(server=mcp, supported_capability_ids=None, tools_instance=Non
 
     M0: capability-driven registration. Default is full AURON Beauty catalog.
     Preview/Write pairs are atomic: both register only when both supported.
+
+    When restricting capabilities, ``tools_instance`` is required so the
+    AuronTools discovery surface stays in sync with the registered tools.
     """
+    if supported_capability_ids is not None and tools_instance is None:
+        raise ValueError(
+            "tools_instance is required when supported_capability_ids is provided; "
+            "pass the AuronTools instance to keep registration and discovery in sync"
+        )
     from .integration.tool_catalog import catalog_by_tool_name
     supported = _supported_capability_ids(supported_capability_ids)
     catalog = catalog_by_tool_name()

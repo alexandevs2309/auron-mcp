@@ -39,14 +39,27 @@ def test_write_capabilities_marked_write():
 def test_register_tools_filters_by_supported_capabilities():
     from mcp.server import MCPServer
 
+    from auron_mcp.adapters.mock import MockAuronAdapter
+    from auron_mcp.audit import AuditLogger
+    from auron_mcp.policy import PolicyEngine
+    from auron_mcp.ratelimit import InMemoryBackend, RateLimiter
     from auron_mcp.server import register_tools
+    from auron_mcp.tools import AuronTools
+    from auron_mcp.writes import ConfirmationTokenStore, IdempotencyStore
 
     server = MCPServer("test")
+    tools = AuronTools(
+        MockAuronAdapter(), PolicyEngine(), AuditLogger(log_path=None, sink=lambda *_: None),
+        rate_limiter=RateLimiter(max_calls=100, window_seconds=60, backend=InMemoryBackend()),
+        confirmations=ConfirmationTokenStore(ttl_seconds=300),
+        idempotency=IdempotencyStore(ttl_seconds=3600, max_entries=100),
+    )
     registered = register_tools(server, supported_capability_ids={
         "beauty.sales.summary.read",
         "beauty.appointments.today.read",
-    })
+    }, tools_instance=tools)
 
     assert set(registered) == {"auron_sales_summary", "auron_appointments_today"}
     assert set(server._tool_manager._tools.keys()) == {"auron_sales_summary", "auron_appointments_today"}
+    assert tools.supported_capability_ids == {"beauty.sales.summary.read", "beauty.appointments.today.read"}
 
