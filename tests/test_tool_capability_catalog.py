@@ -34,3 +34,19 @@ def test_write_capabilities_marked_write():
             assert mapping.capability_id.endswith(".write")
         else:
             assert ".preview" in mapping.capability_id or mapping.capability_id.endswith(".read")
+
+
+def test_register_tools_filters_by_supported_capabilities():
+    from mcp.server import MCPServer
+
+    from auron_mcp.server import register_tools
+
+    server = MCPServer("test")
+    registered = register_tools(server, supported_capability_ids={
+        "beauty.sales.summary.read",
+        "beauty.appointments.today.read",
+    })
+
+    assert set(registered) == {"auron_sales_summary", "auron_appointments_today"}
+    assert set(server._tool_manager._tools.keys()) == {"auron_sales_summary", "auron_appointments_today"}
+
