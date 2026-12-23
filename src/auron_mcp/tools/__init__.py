@@ -670,3 +670,32 @@ class AuronTools:
             idempotency_key=idempotency_key,
             confirmation_token=confirmation_token,
         )
+
+    async def capabilities(self, ctx: RequestContext) -> dict:
+        """Discovery: list capabilities supported by the active provider."""
+        from ..integration.auron_beauty import (
+            AURON_BEAUTY_DOMAIN,
+            AURON_BEAUTY_PROVIDER_ID,
+            auron_beauty_capabilities,
+        )
+        from ..integration.tool_catalog import AURON_TOOL_CAPABILITY_CATALOG
+
+        await self._guard(ctx, "capabilities.read", SYSTEM_READ)
+        supported = {c.id for c in auron_beauty_capabilities()}
+        tools = [
+            {
+                "tool": m.tool_name,
+                "capability_id": m.capability_id,
+                "write": m.write,
+                "required_permissions": list(m.required_permissions),
+            }
+            for m in AURON_TOOL_CAPABILITY_CATALOG
+            if m.capability_id in supported
+        ]
+        return {
+            "provider_id": AURON_BEAUTY_PROVIDER_ID,
+            "domain": AURON_BEAUTY_DOMAIN,
+            "capabilities": tools,
+            "count": len(tools),
+        }
+

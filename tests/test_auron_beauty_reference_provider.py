@@ -33,9 +33,9 @@ class AuronBeautyReferenceProvider:
 
 def test_auron_beauty_reference_catalog_has_current_tool_surface():
     caps = auron_beauty_capabilities()
-    assert len(caps) == 28
+    assert len(caps) == 29
     assert all(c.domain == "beauty" for c in caps)
-    assert len({c.id for c in caps}) == 28
+    assert len({c.id for c in caps}) == 29
 
 
 def test_auron_beauty_coexists_with_other_domain_provider():

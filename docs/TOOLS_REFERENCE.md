@@ -30,6 +30,7 @@ Total MCP tools registered on `main`: **26**.
 | `auron_ncf_sequences` | NCF sequences for tenant. | `pos_api.view_ncfsequence` | Fiscal read. |
 | `auron_fiscal_summary` | Today's fiscal summary. | `pos_api.view_ncfsequence` | Fiscal read. |
 | `auron_sale_fiscal_detail` | Fiscal detail for a sale. | `pos_api.view_sale` | Fiscal read. |
+| `auron_capabilities` | List supported capabilities for the active provider (discovery). | `system:read` | Read-only. |
 | `auron_preview_void_sale` | Phase 1 void sale preview + confirmation token. | `pos_api.change_sale` | No data written. |
 
 ## Controlled write tools (5)
