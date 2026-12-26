@@ -1,6 +1,6 @@
 import sys
 import traceback
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from mcp.server import MCPServer
@@ -161,287 +161,309 @@ async def _with_context(fn, mcp_ctx: Context | None = None):
     return await fn(ctx)
 
 
-async def auron_sales_summary(ctx: Context | None = None) -> dict:
-    """Read today's sales summary for the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.sales_summary, ctx))
+def _make_handlers(t: AuronTools) -> dict[str, Callable[..., Awaitable[dict[str, Any]]]]:
+    """Build MCP tool handlers bound to a specific AuronTools instance.
 
-
-async def auron_appointments_today(ctx: Context | None = None) -> dict:
-    """Read today's appointments for the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.appointments_today, ctx))
-
-
-async def auron_clients_search(query: str, limit: int = 20, ctx: Context | None = None) -> dict:
-    """Search clients inside the authenticated AURON tenant (max 100 results)."""
-    return await _safe(_with_context(tools.clients_search_factory(query, limit), ctx))
-
-
-async def auron_inventory_alerts(ctx: Context | None = None) -> dict:
-    """Read low-stock inventory alerts for the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.inventory_alerts, ctx))
-
-
-async def auron_employee_performance(
-    employee_id: str | None = None, ctx: Context | None = None
-) -> dict:
-    """Read employee performance for the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.employee_performance_factory(employee_id), ctx))
-
-
-async def auron_system_health(ctx: Context | None = None) -> dict:
-    """Read AURON API and MCP health."""
-    return await _safe(_with_context(tools.system_health, ctx))
-
-
-async def auron_services_list(ctx: Context | None = None) -> dict:
-    """List the services offered by the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.services_list, ctx))
-
-
-async def auron_employees_list(ctx: Context | None = None) -> dict:
-    """List employees of the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.employees_list, ctx))
-
-
-async def auron_branches_list(ctx: Context | None = None) -> dict:
-    """List branches of the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.branches_list, ctx))
-
-
-async def auron_products_list(ctx: Context | None = None) -> dict:
-    """List products in the authenticated AURON tenant's inventory."""
-    return await _safe(_with_context(tools.products_list, ctx))
-
-
-async def auron_dashboard_stats(ctx: Context | None = None) -> dict:
-    """Read dashboard statistics for the authenticated AURON tenant."""
-    return await _safe(_with_context(tools.dashboard_stats, ctx))
-
-
-async def auron_daily_review(ctx: Context | None = None) -> dict:
-    """Compound daily business review for the authenticated AURON tenant.
-
-    One call covering sales, today's appointments, low-stock inventory and
-    employee performance. Requires every underlying read permission.
+    Every handler closes over ``t`` instead of the module-global ``tools`` so a
+    custom server registered with a custom ``tools_instance`` never leaks into
+    or reads from the default provider instance.
     """
-    return await _safe(_with_context(tools.daily_review, ctx))
+    async def auron_sales_summary(ctx: Context | None = None) -> dict:
+        """Read today's sales summary for the authenticated AURON tenant."""
+        return await _safe(_with_context(t.sales_summary, ctx))
 
+    async def auron_appointments_today(ctx: Context | None = None) -> dict:
+        """Read today's appointments for the authenticated AURON tenant."""
+        return await _safe(_with_context(t.appointments_today, ctx))
 
-async def auron_inventory_review(ctx: Context | None = None) -> dict:
-    """Inventory review for the authenticated AURON tenant.
+    async def auron_clients_search(query: str, limit: int = 20, ctx: Context | None = None) -> dict:
+        """Search clients inside the authenticated AURON tenant (max 100 results)."""
+        return await _safe(_with_context(t.clients_search_factory(query, limit), ctx))
 
-    Full product list plus low-stock alerts in one call.
-    """
-    return await _safe(_with_context(tools.inventory_review, ctx))
+    async def auron_inventory_alerts(ctx: Context | None = None) -> dict:
+        """Read low-stock inventory alerts for the authenticated AURON tenant."""
+        return await _safe(_with_context(t.inventory_alerts, ctx))
 
+    async def auron_employee_performance(
+        employee_id: str | None = None, ctx: Context | None = None
+    ) -> dict:
+        """Read employee performance for the authenticated AURON tenant."""
+        return await _safe(_with_context(t.employee_performance_factory(employee_id), ctx))
 
-async def auron_revenue_analysis(ctx: Context | None = None) -> dict:
-    """Revenue analysis for the authenticated AURON tenant.
+    async def auron_system_health(ctx: Context | None = None) -> dict:
+        """Read AURON API and MCP health."""
+        return await _safe(_with_context(t.system_health, ctx))
 
-    Dashboard stats plus today's sales summary in one call.
-    """
-    return await _safe(_with_context(tools.revenue_analysis, ctx))
+    async def auron_services_list(ctx: Context | None = None) -> dict:
+        """List the services offered by the authenticated AURON tenant."""
+        return await _safe(_with_context(t.services_list, ctx))
 
+    async def auron_employees_list(ctx: Context | None = None) -> dict:
+        """List employees of the authenticated AURON tenant."""
+        return await _safe(_with_context(t.employees_list, ctx))
 
-async def auron_employee_performance_review(ctx: Context | None = None) -> dict:
-    """Employee review for the authenticated AURON tenant.
+    async def auron_branches_list(ctx: Context | None = None) -> dict:
+        """List branches of the authenticated AURON tenant."""
+        return await _safe(_with_context(t.branches_list, ctx))
 
-    Performance report plus the employee roster in one call.
-    """
-    return await _safe(_with_context(tools.employee_performance_review, ctx))
+    async def auron_products_list(ctx: Context | None = None) -> dict:
+        """List products in the authenticated AURON tenant's inventory."""
+        return await _safe(_with_context(t.products_list, ctx))
 
+    async def auron_dashboard_stats(ctx: Context | None = None) -> dict:
+        """Read dashboard statistics for the authenticated AURON tenant."""
+        return await _safe(_with_context(t.dashboard_stats, ctx))
 
-async def auron_preview_create_appointment(payload: dict, ctx: Context | None = None) -> dict:
-    """Phase 1 of appointment creation: describe the intended effect and obtain
-    a single-use confirmation_token to execute `auron_create_appointment`.
-    No data is written by this call. Requires an idempotency_key on phase 2.
-    """
-    return await _safe(_with_context(lambda c: tools.preview_create_appointment(c, payload), ctx))
+    async def auron_daily_review(ctx: Context | None = None) -> dict:
+        """Compound daily business review for the authenticated AURON tenant.
 
+        One call covering sales, today's appointments, low-stock inventory and
+        employee performance. Requires every underlying read permission.
+        """
+        return await _safe(_with_context(t.daily_review, ctx))
 
-async def auron_create_appointment(
-    payload: dict,
-    idempotency_key: str,
-    confirmation_token: str,
-    ctx: Context | None = None,
-) -> dict:
-    """Create an appointment (phase 2). Requires the confirmation_token from
-    `auron_preview_create_appointment` and a client-generated idempotency_key.
-    Replaying the same key returns the original result without side effects.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.create_appointment(
-                c, payload, idempotency_key=idempotency_key, confirmation_token=confirmation_token
-            ),
-            ctx,
+    async def auron_inventory_review(ctx: Context | None = None) -> dict:
+        """Inventory review for the authenticated AURON tenant.
+
+        Full product list plus low-stock alerts in one call.
+        """
+        return await _safe(_with_context(t.inventory_review, ctx))
+
+    async def auron_revenue_analysis(ctx: Context | None = None) -> dict:
+        """Revenue analysis for the authenticated AURON tenant.
+
+        Dashboard stats plus today's sales summary in one call.
+        """
+        return await _safe(_with_context(t.revenue_analysis, ctx))
+
+    async def auron_employee_performance_review(ctx: Context | None = None) -> dict:
+        """Employee review for the authenticated AURON tenant.
+
+        Performance report plus the employee roster in one call.
+        """
+        return await _safe(_with_context(t.employee_performance_review, ctx))
+
+    async def auron_preview_create_appointment(payload: dict, ctx: Context | None = None) -> dict:
+        """Phase 1 of appointment creation: describe the intended effect and obtain
+        a single-use confirmation_token to execute `auron_create_appointment`.
+        No data is written by this call. Requires an idempotency_key on phase 2.
+        """
+        return await _safe(_with_context(lambda c: t.preview_create_appointment(c, payload), ctx))
+
+    async def auron_create_appointment(
+        payload: dict,
+        idempotency_key: str,
+        confirmation_token: str,
+        ctx: Context | None = None,
+    ) -> dict:
+        """Create an appointment (phase 2). Requires the confirmation_token from
+        `auron_preview_create_appointment` and a client-generated idempotency_key.
+        Replaying the same key returns the original result without side effects.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.create_appointment(
+                    c, payload, idempotency_key=idempotency_key, confirmation_token=confirmation_token
+                ),
+                ctx,
+            )
         )
-    )
 
-
-async def auron_preview_cancel_appointment(appointment_id: str, ctx: Context | None = None) -> dict:
-    """Phase 1 of cancellation: preview the effect and obtain a single-use
-    confirmation_token for `auron_cancel_appointment`. No data is changed.
-    """
-    return await _safe(
-        _with_context(lambda c: tools.preview_cancel_appointment(c, appointment_id), ctx)
-    )
-
-
-async def auron_cancel_appointment(
-    appointment_id: str,
-    idempotency_key: str,
-    confirmation_token: str,
-    ctx: Context | None = None,
-) -> dict:
-    """Cancel an appointment (phase 2). Requires the confirmation_token from
-    `auron_preview_cancel_appointment` plus an idempotency_key. The record is
-    kept and its status changes to cancelled.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.cancel_appointment(
-                c,
-                appointment_id,
-                idempotency_key=idempotency_key,
-                confirmation_token=confirmation_token,
-            ),
-            ctx,
+    async def auron_preview_cancel_appointment(appointment_id: str, ctx: Context | None = None) -> dict:
+        """Phase 1 of cancellation: preview the effect and obtain a single-use
+        confirmation_token for `auron_cancel_appointment`. No data is changed.
+        """
+        return await _safe(
+            _with_context(lambda c: t.preview_cancel_appointment(c, appointment_id), ctx)
         )
-    )
 
-
-async def auron_preview_update_appointment(
-    appointment_id: str, changes: dict, ctx: Context | None = None
-) -> dict:
-    """MC-03: preview a low-impact appointment update and obtain the single-use
-    `confirmation_token` required by `auron_update_appointment`. No write occurs.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.preview_update_appointment(c, appointment_id, changes), ctx
+    async def auron_cancel_appointment(
+        appointment_id: str,
+        idempotency_key: str,
+        confirmation_token: str,
+        ctx: Context | None = None,
+    ) -> dict:
+        """Cancel an appointment (phase 2). Requires the confirmation_token from
+        `auron_preview_cancel_appointment` plus an idempotency_key. The record is
+        kept and its status changes to cancelled.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.cancel_appointment(
+                    c,
+                    appointment_id,
+                    idempotency_key=idempotency_key,
+                    confirmation_token=confirmation_token,
+                ),
+                ctx,
+            )
         )
-    )
 
-
-async def auron_update_appointment(
-    appointment_id: str,
-    changes: dict,
-    idempotency_key: str,
-    confirmation_token: str,
-    ctx: Context | None = None,
-) -> dict:
-    """Update low-impact appointment fields (service, branch, description).
-
-    Phase 2: requires the token from `auron_preview_update_appointment` plus a
-    client-generated `idempotency_key`. Replays return the original response.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.update_appointment(
-                c,
-                appointment_id,
-                changes,
-                idempotency_key=idempotency_key,
-                confirmation_token=confirmation_token,
-            ),
-            ctx,
+    async def auron_preview_update_appointment(
+        appointment_id: str, changes: dict, ctx: Context | None = None
+    ) -> dict:
+        """MC-03: preview a low-impact appointment update and obtain the single-use
+        `confirmation_token` required by `auron_update_appointment`. No write occurs.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.preview_update_appointment(c, appointment_id, changes), ctx
+            )
         )
-    )
 
+    async def auron_update_appointment(
+        appointment_id: str,
+        changes: dict,
+        idempotency_key: str,
+        confirmation_token: str,
+        ctx: Context | None = None,
+    ) -> dict:
+        """Update low-impact appointment fields (service, branch, description).
 
-async def auron_preview_reschedule_appointment(
-    appointment_id: str, new_datetime: str, ctx: Context | None = None
-) -> dict:
-    """MC-03: preview a reschedule and obtain the single-use `confirmation_token`
-    required by `auron_reschedule_appointment`. No write occurs.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.preview_reschedule_appointment(c, appointment_id, new_datetime), ctx
+        Phase 2: requires the token from `auron_preview_update_appointment` plus a
+        client-generated `idempotency_key`. Replays return the original response.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.update_appointment(
+                    c,
+                    appointment_id,
+                    changes,
+                    idempotency_key=idempotency_key,
+                    confirmation_token=confirmation_token,
+                ),
+                ctx,
+            )
         )
-    )
 
-
-async def auron_reschedule_appointment(
-    appointment_id: str,
-    new_datetime: str,
-    idempotency_key: str,
-    confirmation_token: str,
-    ctx: Context | None = None,
-) -> dict:
-    """Move an appointment via the backend's standalone reschedule endpoint.
-
-    Phase 2: requires the token from `auron_preview_reschedule_appointment` plus
-    a client-generated `idempotency_key`.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.reschedule_appointment(
-                c,
-                appointment_id,
-                new_datetime,
-                idempotency_key=idempotency_key,
-                confirmation_token=confirmation_token,
-            ),
-            ctx,
+    async def auron_preview_reschedule_appointment(
+        appointment_id: str, new_datetime: str, ctx: Context | None = None
+    ) -> dict:
+        """MC-03: preview a reschedule and obtain the single-use `confirmation_token`
+        required by `auron_reschedule_appointment`. No write occurs.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.preview_reschedule_appointment(c, appointment_id, new_datetime), ctx
+            )
         )
-    )
 
+    async def auron_reschedule_appointment(
+        appointment_id: str,
+        new_datetime: str,
+        idempotency_key: str,
+        confirmation_token: str,
+        ctx: Context | None = None,
+    ) -> dict:
+        """Move an appointment via the backend's standalone reschedule endpoint.
 
-# --- fiscal tools (M3: ECF / NCF) ----------------------------------------
-
-
-async def auron_ncf_sequences(ctx: Context | None = None) -> dict:
-    """List NCF sequences for the authenticated AURON tenant: type, range,
-    remaining count, exhaustion and expiry status.
-    """
-    return await _safe(_with_context(tools.ncf_sequences, ctx))
-
-
-async def auron_fiscal_summary(ctx: Context | None = None) -> dict:
-    """Fiscal summary for the authenticated AURON tenant (accumulated, not
-    per-day): sales count by NCF type, taxable/exempt totals, ITBIS and
-    voided/refunded counts. Propina is not exposed by the backend.
-    """
-    return await _safe(_with_context(tools.fiscal_summary, ctx))
-
-
-async def auron_sale_fiscal_detail(sale_id: str, ctx: Context | None = None) -> dict:
-    """Fiscal detail of a single sale: NCF number, RNC, tax breakdown (ITBIS,
-    Propina), line items and payment method.
-    """
-    return await _safe(_with_context(lambda c: tools.sale_fiscal_detail(c, sale_id), ctx))
-
-
-async def auron_preview_void_sale(sale_id: str, ctx: Context | None = None) -> dict:
-    """Phase 1 of sale voiding: describe the effect and obtain a single-use
-    confirmation_token for `auron_void_sale`. No data is changed.
-    """
-    return await _safe(_with_context(lambda c: tools.preview_void_sale(c, sale_id), ctx))
-
-
-async def auron_void_sale(
-    sale_id: str,
-    idempotency_key: str,
-    confirmation_token: str,
-    ctx: Context | None = None,
-) -> dict:
-    """Void a sale (phase 2). Requires the confirmation_token from
-    `auron_preview_void_sale` and an idempotency_key. The NCF remains
-    consumed per DGII rules — it is not recycled.
-    """
-    return await _safe(
-        _with_context(
-            lambda c: tools.void_sale(
-                c,
-                sale_id,
-                idempotency_key=idempotency_key,
-                confirmation_token=confirmation_token,
-            ),
-            ctx,
+        Phase 2: requires the token from `auron_preview_reschedule_appointment` plus
+        a client-generated `idempotency_key`.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.reschedule_appointment(
+                    c,
+                    appointment_id,
+                    new_datetime,
+                    idempotency_key=idempotency_key,
+                    confirmation_token=confirmation_token,
+                ),
+                ctx,
+            )
         )
-    )
+
+    # --- fiscal tools (M3: ECF / NCF) ----------------------------------------
+
+    async def auron_ncf_sequences(ctx: Context | None = None) -> dict:
+        """List NCF sequences for the authenticated AURON tenant: type, range,
+        remaining count, exhaustion and expiry status.
+        """
+        return await _safe(_with_context(t.ncf_sequences, ctx))
+
+    async def auron_fiscal_summary(ctx: Context | None = None) -> dict:
+        """Fiscal summary for the authenticated AURON tenant (accumulated, not
+        per-day): sales count by NCF type, taxable/exempt totals, ITBIS and
+        voided/refunded counts. Propina is not exposed by the backend.
+        """
+        return await _safe(_with_context(t.fiscal_summary, ctx))
+
+    async def auron_sale_fiscal_detail(sale_id: str, ctx: Context | None = None) -> dict:
+        """Fiscal detail of a single sale: NCF number, RNC, tax breakdown (ITBIS,
+        Propina), line items and payment method.
+        """
+        return await _safe(_with_context(lambda c: t.sale_fiscal_detail(c, sale_id), ctx))
+
+    async def auron_preview_void_sale(sale_id: str, ctx: Context | None = None) -> dict:
+        """Phase 1 of sale voiding: describe the effect and obtain a single-use
+        confirmation_token for `auron_void_sale`. No data is changed.
+        """
+        return await _safe(_with_context(lambda c: t.preview_void_sale(c, sale_id), ctx))
+
+    async def auron_void_sale(
+        sale_id: str,
+        idempotency_key: str,
+        confirmation_token: str,
+        ctx: Context | None = None,
+    ) -> dict:
+        """Void a sale (phase 2). Requires the confirmation_token from
+        `auron_preview_void_sale` and an idempotency_key. The NCF remains
+        consumed per DGII rules — it is not recycled.
+        """
+        return await _safe(
+            _with_context(
+                lambda c: t.void_sale(
+                    c,
+                    sale_id,
+                    idempotency_key=idempotency_key,
+                    confirmation_token=confirmation_token,
+                ),
+                ctx,
+            )
+        )
+
+    async def auron_capabilities(ctx: Context | None = None) -> dict:
+        """List capabilities supported by the active provider (discovery)."""
+        return await _safe(_with_context(t.capabilities, ctx))
+
+    return {
+        "auron_sales_summary": auron_sales_summary,
+        "auron_appointments_today": auron_appointments_today,
+        "auron_clients_search": auron_clients_search,
+        "auron_inventory_alerts": auron_inventory_alerts,
+        "auron_employee_performance": auron_employee_performance,
+        "auron_system_health": auron_system_health,
+        "auron_services_list": auron_services_list,
+        "auron_employees_list": auron_employees_list,
+        "auron_branches_list": auron_branches_list,
+        "auron_products_list": auron_products_list,
+        "auron_dashboard_stats": auron_dashboard_stats,
+        "auron_daily_review": auron_daily_review,
+        "auron_inventory_review": auron_inventory_review,
+        "auron_revenue_analysis": auron_revenue_analysis,
+        "auron_employee_performance_review": auron_employee_performance_review,
+        "auron_preview_create_appointment": auron_preview_create_appointment,
+        "auron_create_appointment": auron_create_appointment,
+        "auron_preview_cancel_appointment": auron_preview_cancel_appointment,
+        "auron_cancel_appointment": auron_cancel_appointment,
+        "auron_preview_update_appointment": auron_preview_update_appointment,
+        "auron_update_appointment": auron_update_appointment,
+        "auron_preview_reschedule_appointment": auron_preview_reschedule_appointment,
+        "auron_reschedule_appointment": auron_reschedule_appointment,
+        "auron_ncf_sequences": auron_ncf_sequences,
+        "auron_fiscal_summary": auron_fiscal_summary,
+        "auron_sale_fiscal_detail": auron_sale_fiscal_detail,
+        "auron_preview_void_sale": auron_preview_void_sale,
+        "auron_void_sale": auron_void_sale,
+        "auron_capabilities": auron_capabilities,
+    }
+
+
+_DEFAULT_HANDLERS = _make_handlers(tools)
+# Backwards-compatible module-level aliases for direct callers/tests using
+# the default AuronTools instance. MCP registration binds to the instance
+# passed to register_tools(), never to these aliases.
+globals().update(_DEFAULT_HANDLERS)
 
 
 @mcp.resource("auron://context/current")
@@ -469,12 +491,6 @@ def daily_business_review() -> str:
     )
 
 
-
-
-
-async def auron_capabilities(ctx: Context | None = None) -> dict:
-    """List capabilities supported by the active provider (discovery)."""
-    return await _safe(_with_context(tools.capabilities, ctx))
 def _supported_capability_ids(supported=None):
     if supported is None:
         from .integration.auron_beauty import auron_beauty_capabilities
@@ -494,6 +510,41 @@ PREVIEW_WRITE_PAIRS: tuple[tuple[str, str], ...] = (
 _PAIR_BY_TOOL = {name: pair for pair in PREVIEW_WRITE_PAIRS for name in pair}
 
 
+# Tool annotations by registration order; handlers are looked up from the
+# instance-bound handler map built by _make_handlers().
+_TOOL_SPECS: tuple[tuple[str, ToolAnnotations], ...] = (
+    ('auron_sales_summary', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_appointments_today', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_clients_search', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_inventory_alerts', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_employee_performance', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_system_health', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_services_list', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_employees_list', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_branches_list', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_products_list', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_dashboard_stats', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_daily_review', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_inventory_review', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_revenue_analysis', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_employee_performance_review', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_preview_create_appointment', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_create_appointment', ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_preview_cancel_appointment', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_cancel_appointment', ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_preview_update_appointment', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_update_appointment', ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_preview_reschedule_appointment', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_reschedule_appointment', ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_ncf_sequences', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_fiscal_summary', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_sale_fiscal_detail', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_preview_void_sale', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+    ('auron_void_sale', ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True)),
+    ('auron_capabilities', ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
+)
+
+
 def register_tools(server=mcp, supported_capability_ids=None, tools_instance=None):
     """Register MCP tools filtered by supported capability IDs.
 
@@ -502,6 +553,8 @@ def register_tools(server=mcp, supported_capability_ids=None, tools_instance=Non
 
     When restricting capabilities, ``tools_instance`` is required so the
     AuronTools discovery surface stays in sync with the registered tools.
+    Every registered handler is bound to ``tools_instance`` (or the default
+    module-level ``tools``), never to a different provider instance.
     """
     if supported_capability_ids is not None and tools_instance is None:
         raise ValueError(
@@ -511,37 +564,12 @@ def register_tools(server=mcp, supported_capability_ids=None, tools_instance=Non
     from .integration.tool_catalog import catalog_by_tool_name
     supported = _supported_capability_ids(supported_capability_ids)
     catalog = catalog_by_tool_name()
-    specs = [
-        ('auron_sales_summary', auron_sales_summary, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_appointments_today', auron_appointments_today, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_clients_search', auron_clients_search, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_inventory_alerts', auron_inventory_alerts, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_employee_performance', auron_employee_performance, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_system_health', auron_system_health, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_services_list', auron_services_list, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_employees_list', auron_employees_list, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_branches_list', auron_branches_list, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_products_list', auron_products_list, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_dashboard_stats', auron_dashboard_stats, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_daily_review', auron_daily_review, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_inventory_review', auron_inventory_review, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_revenue_analysis', auron_revenue_analysis, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_employee_performance_review', auron_employee_performance_review, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_preview_create_appointment', auron_preview_create_appointment, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_create_appointment', auron_create_appointment, ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_preview_cancel_appointment', auron_preview_cancel_appointment, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_cancel_appointment', auron_cancel_appointment, ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_preview_update_appointment', auron_preview_update_appointment, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_update_appointment', auron_update_appointment, ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_preview_reschedule_appointment', auron_preview_reschedule_appointment, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_reschedule_appointment', auron_reschedule_appointment, ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_ncf_sequences', auron_ncf_sequences, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_fiscal_summary', auron_fiscal_summary, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_sale_fiscal_detail', auron_sale_fiscal_detail, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_preview_void_sale', auron_preview_void_sale, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-        ('auron_void_sale', auron_void_sale, ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True)),
-        ('auron_capabilities', auron_capabilities, ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)),
-    ]
+    bound_handlers = (
+        _DEFAULT_HANDLERS
+        if tools_instance is None or tools_instance is tools
+        else _make_handlers(tools_instance)
+    )
+    specs = [(name, bound_handlers[name], annotations) for name, annotations in _TOOL_SPECS]
     registered = []
     registered_capability_ids: set[str] = set()
     for tool_name, fn, annotations in specs:
@@ -571,6 +599,8 @@ def register_tools(server=mcp, supported_capability_ids=None, tools_instance=Non
 
 
 register_tools(tools_instance=tools)
+
+
 def main() -> None:
     from .secrets import ConfigurationError, check_config
 
